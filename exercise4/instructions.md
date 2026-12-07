@@ -119,62 +119,90 @@ to check anything.
 
 | Program | Presses made | Presses counted | LED reacted right away? |
 |---|---|---|---|
-| `polling_led_toggle` | 10 | | |
-| `irq_led_toggle` | 10 | | |
+| `polling_led_toggle` | 10 | 2 | No. Up to 500 ms late, and missed presses never toggled it |
+| `irq_led_toggle` | 10 | 10 | Yes, instantly on every press |
 
 ### Checklist
 
-- [ ] `polling_led_toggle` builds and runs; 10-press test recorded
-- [ ] `irq_led_toggle` TODO 1 and 2 filled in; 10-press test recorded
-- [ ] TODO 3 filled in; the program still counts correctly
+- [x] `polling_led_toggle` builds and runs; 10-press test recorded
+- [x] `irq_led_toggle` TODO 1 and 2 filled in; 10-press test recorded
+- [x] TODO 3 filled in; the program still counts correctly
 
 **Why did `polling_led_toggle` miss presses? How long does a press have to last to be sure the
 polling version sees it?**
 
-> _Answer:_
->
+> _Answer:_ The loop reads the pin only once every ~500 ms (`WORK_MS`) and sleeps the rest
+> of the time. A press that starts and ends between two reads is never seen. A press is
+> also missed if the button is still held at the next read, because then
+> `button && !last_button` is false. To be sure it is seen, a press must last longer than
+> one loop period, so more than 500 ms (plus the few µs the loop body takes). Holding it
+> for a full second is always seen, but counted only once, because the code reacts to the
+> rising edge (released → pressed) and not to the level.
 
 **In `irq_led_toggle`, the LED reacts at once, but the printed count still shows up late.
 Why?**
 
-> _Answer:_
->
+> _Answer:_ The ISR toggles the LED the moment the rising edge happens. Printing is
+> deferred work: `main()` only calls `take_pending_presses()` and prints once per loop,
+> and the loop sleeps 500 ms. So the printout can come up to 500 ms after the press, and
+> several presses can be reported together in one cycle ("Presses this cycle: 2").
 
 **Why is printing kept out of `button_isr()`? What could go wrong if the ISR took, say,
 100 ms?**
 
-> _Answer:_
->
+> _Answer:_ While the ISR runs, `main()` is frozen and other interrupts of the same or
+> lower priority have to wait. Printing over UART is slow (milliseconds per line), can
+> block, and uses locks that `main()` might be holding at that moment, which can deadlock.
+> An ISR taking 100 ms would freeze the whole program for 100 ms on every press. Edges
+> and other interrupts arriving in that time would be delayed, or merged into one and
+> lost, and timers would fire late. ISRs must be short: do only the time-critical part
+> and defer the rest to `main()`.
 
 **`pending_presses` is declared `volatile`. What could the compiler do with the loop in
 `main()` if it wasn't?**
 
-> _Answer:_
->
+> _Answer:_ Nothing in `main()`'s visible code writes `pending_presses`, because the ISR
+> is never called from `main()`. The compiler could therefore assume it never changes. It
+> could keep a copy in a register and reuse it instead of reading RAM, or conclude it is
+> always 0 after the reset and remove the `if (presses > 0)` block entirely. The program
+> would never print anything. `volatile` forces a real read from memory every time.
 
 **Describe, step by step, how a press gets lost in `take_pending_presses()` without TODO
 3. Why does the book restore the *saved* interrupt state at the end, instead of simply
 switching interrupts back on?**
 
 > _Answer:_
+> 1. `main()` reads `pending_presses` (say 2) into a register.
+> 2. A press interrupts right there, and the ISR increments `pending_presses` to 3.
+> 3. The ISR returns, and `main()` continues and writes `pending_presses = 0`.
+> 4. `main()` returns 2: the third press was overwritten with 0 and is lost forever.
 >
+> `save_and_disable_interrupts()` returns the interrupt state as it was, and
+> `restore_interrupts()` puts back exactly that state. If the function were called while
+> interrupts were *already* disabled (for example inside another critical section),
+> simply calling `enable_interrupts()` at the end would switch them on too early and break
+> that outer critical section. Restoring the saved state only re-enables interrupts if
+> they were enabled before.
 
 **Give one example, outside this exercise, where polling is the better choice, and say
 why.**
 
-> _Answer:_
->
+> _Answer:_ Reading a temperature sensor once per second. The value changes slowly and
+> there is no event or edge to react to, so polling at a fixed rate is simpler, has
+> predictable timing and needs no shared data or critical sections.
 
 **Give one example where an interrupt is the only workable choice, and polling would be
 unsafe or useless.**
 
-> _Answer:_
->
+> _Answer:_ Counting pulses from a motor's rotary encoder. The pulses are only
+> microseconds long and come thousands of times per second, so a polling loop would miss
+> most of them and the measured speed or position would be wrong. Another example is an
+> emergency stop button, which must stop the machine immediately whatever the main loop
+> is doing.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/polling_led_toggle.cpp`, `code/irq_led_toggle.cpp`
 
 *Read more (optional): Programming Embedded Systems, Chapter 8 (Sect. 8.3, "Interrupt
 Service Routine", and 8.3.1, "Shared Data and Race Conditions"), and Real-Time C++,
@@ -238,37 +266,51 @@ a second.](img/square-wave.svg)
 
 ### Checklist
 
-- [ ] TODO 1 and 2 filled in; LED blinks from the timer
-- [ ] TODO 3 filled in; melody plays while the LED blinks
+- [x] TODO 1 and 2 filled in; LED blinks from the timer
+- [x] TODO 3 filled in; melody plays while the LED blinks
 
 **The LED and the buzzer use the same `toggle_callback()`. How does it know which pin to
 toggle each time it's called?**
 
-> _Answer:_
->
+> _Answer:_ Through the `user_data` pointer. Each repeating timer is registered with a
+> pointer to a different `Toggler` (`&led` or `&speaker`, which refers to `buzzer`). The
+> SDK stores that pointer in the timer's `repeating_timer_t` and passes it back on every
+> call as `t->user_data`. The callback casts it to `Toggler*` and reads `toggler->pin`,
+> `toggler->level` and `toggler->toggles` from that struct. The code is the same for
+> both; the data it is given decides which pin is toggled.
 
 **Why does `add_repeating_timer_ms()` take a `void*` and not a `Toggler*`? What would
 happen if you gave it a pointer to something that isn't a `Toggler`?**
 
-> _Answer:_
->
+> _Answer:_ The Pico SDK is a C library written long before our `Toggler` existed, and it
+> has to work for any type a user wants to pass. C has no templates, so it uses `void*`,
+> a "pointer to anything", and simply stores and returns the address without knowing the
+> type. If it were given a pointer to something else, `static_cast<Toggler*>` would not
+> notice: nothing is checked at compile time or at run time. The callback would read that
+> other object's memory as if it were a `Toggler`, toggling a garbage pin number and
+> writing `level`/`toggles` over someone else's data. That is undefined behaviour: wrong
+> pins, corrupted variables or a crash (HardFault).
 
 **The button in Exercise 1 interrupts the CPU when a pin changes. Nothing changes on a
 pin here, so what triggers the interrupt instead, and what is doing the triggering?**
 
-> _Answer:_
->
+> _Answer:_ Time does. The RP2040's hardware timer peripheral counts microseconds by
+> itself. The SDK sets one of its alarms to "now + period". When the counter reaches that
+> value, the timer hardware raises an alarm interrupt. The SDK's alarm handler then calls
+> `toggle_callback()` and, since it returned `true`, sets the alarm again for the next
+> period. The CPU is not involved in counting: the timer peripheral does the triggering.
 
 **For the note E4 (330 Hz), what is `half_period_us`, and how many times per second does
 `toggle_callback()` run?**
 
-> _Answer:_
->
+> _Answer:_ `half_period_us = 1'000'000 / (2 * 330) = 1'000'000 / 660 = 1515` µs (integer
+> division truncates 1515.15 to 1515). The pin must flip twice per vibration, so the
+> callback runs 2 × 330 = **660 times per second** (1'000'000 / 1515 ≈ 660.07, so the
+> tone is very slightly sharp, ≈ 330.03 Hz).
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/timer_music.cpp`
 
 *Read more (optional): Programming Embedded Systems, Sect. 8.4 ("The Improved Blinking
 LED Program"), Real-Time C++, Sect. 9.3 ("Implementing a System-Tick"), and Beginning
@@ -316,47 +358,73 @@ This game is based on Tommy Nielsen's reaction time game from last year's course
 
 | Player | Best of 10 (ms) |
 |---|---|
-| | |
+| David | 175 |
 | | |
 
 ### Checklist
 
-- [ ] TODO 1 filled in; the game runs
-- [ ] Early press tried before and after TODO 2
-- [ ] `POLL_MS = 500` tried and compared
-- [ ] Best times recorded and submitted to the form
+- [x] TODO 1 filled in; the game runs
+- [x] Early press tried before and after TODO 2
+- [x] `POLL_MS = 500` tried and compared
+- [x] Best times recorded and submitted to the form
 
 **What was printed for an early press before you added TODO 2? Why that number? (Hint:
 Session 3, `number = 256`.)**
 
-> _Answer:_
->
+> _Answer:_ It printed `Your reaction time: 4292833 ms` (~71 minutes) and
+> `main() noticed the press 2133 ms after it happened`. The best time was not replaced
+> only because an earlier round (3058 ms) was smaller; in a first round the wrapped value
+> would have become the best time. The early press made the ISR store `stop_us` *before* `main()`
+> stored `start_us`, so `stop_us < start_us`. Both are `uint32_t`, and unsigned
+> subtraction cannot go negative: it wraps around modulo 2³² (just like `uint8_t`
+> `number = 256` wrapped to 0 in Session 3). So `stop_us - start_us` =
+> 2³² − (time between the press and the LED). 2³² µs = 4 294 967 ms, and
+> 4 294 967 − 4 292 833 = 2134 ms, which is exactly how early I pressed: the "noticed"
+> line shows the same ~2133 ms. The `while (!round_state.pressed)` loop also exited immediately, so the
+> LED only flashed. TODO 2 catches this by checking `pressed` before the LED is turned on.
 
 **Did your reaction times change when `POLL_MS` went from 50 to 500? Did the "noticed"
 lag change? If the stop time were taken in `main()` right after the
 `while (!round_state.pressed)` loop instead of in the ISR, how much error could that add
 at `POLL_MS = 50`, and at `500`?**
 
-> _Answer:_
->
+> _Answer:_ The reaction times stayed in the same range (only my normal variation), because
+> the ISR timestamps the press the moment it happens, whatever `main()` is doing. The
+> "noticed" lag did change: at 50 ms it was between 0 and 50 ms (1–38 ms in my 10 rounds,
+> with reaction times of 175–241 ms after the first one), and at 500 ms between 0 and
+> 500 ms. If the stop time were taken in `main()` after the loop, that lag would be
+> added to every measurement: up to **+50 ms** at `POLL_MS = 50` and up to **+500 ms** at
+> `POLL_MS = 500`. That is bigger than the reaction time itself (~200–300 ms), so the
+> result would be useless.
 
 **Exercise 1 needed a critical section for `pending_presses`, but `main()` reads
 `round_state` here without one. What is different? (Look at who writes each field, and
 when.)**
 
-> _Answer:_
+> _Answer:_ In Exercise 1, `main()` and the ISR both modified the same variable, and
+> `main()` did a read-then-write (read, then set to 0) that the ISR could slip into. Here
+> no field is ever read-modify-written by both sides at the same time:
+> - `start_us` is written only by `main()`.
+> - `stop_us` is written only by the ISR, and only once per round (guarded by `pressed`).
+> - `pressed` is set by the ISR and cleared by `main()`, each with a single store. `main()`
+>   only clears it at the start of a round, when a lost press doesn't matter.
 >
+> `main()` reads `stop_us` only after it has seen `pressed == true`. The ISR writes
+> `stop_us` before `pressed` and does not touch `stop_us` again until `main()` clears
+> `pressed`, so the value cannot change while `main()` uses it. Every field is 32 bits
+> wide or smaller, so each read or write is a single instruction: no torn values.
 
 **Name one thing that still makes the measured time differ from your real reaction time,
 even with the ISR.**
 
-> _Answer:_
->
+> _Answer:_ The button's mechanics: my finger has to push the button through its travel
+> before the contacts close and the pin goes HIGH, so the moment I "decide" to press is
+> earlier than the moment the edge happens. (Smaller effects: interrupt latency of a few
+> µs, and the integer division `/ 1000` truncates up to 0.999 ms.)
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/reaction_game.cpp`
 
 *Read more (optional): Real-Time C++, Sect. 3.14 ("atomic_load() and atomic_store()")
 and 6.10 ("Use Native Integer Types").*

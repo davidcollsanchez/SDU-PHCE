@@ -73,25 +73,46 @@ it to your own copy of the repository.
 
 ### Checklist
 
-- [ ] Output matches step 2
-- [ ] Error from `second = first;` read
-- [ ] Out of memory panic seen
+- [x] Output matches step 2
+- [x] Error from `second = first;` read
+- [x] Out of memory panic seen
 
 **Part 2 has no `delete`. When is the memory that `second` owns freed?**
 
-> _Answer:_
->
+> _Answer:_ When `second` is destroyed: the `unique_ptr`'s destructor calls `delete` on the
+> int it owns. That happens automatically when `second` goes out of scope (here at the end
+> of `main()`), or earlier if it is reset or assigned another pointer. This is RAII: the
+> object's lifetime controls the resource. (In this program `main()` never returns because
+> of the infinite loop, so in practice the int lives until the board is reset. It is
+> still not a leak, because something owns it and will free it.) `first` frees nothing,
+> because after the move it is empty (`nullptr`).
 
 **Why won't `second = first;` compile? What does the "unique" in `unique_ptr` mean?**
 
-> _Answer:_
->
+> _Answer:_ The compiler reports that the copy assignment operator of `std::unique_ptr` is a
+> deleted function (`use of deleted function ... unique_ptr& operator=(const unique_ptr&) =
+> delete`). "Unique" means exactly **one** owner at a time. A copy would give two
+> `unique_ptr`s owning the same int, and both destructors would `delete` it: a double free.
+> So copying is forbidden and ownership can only be **moved** with `std::move`, which
+> transfers the pointer to `second` and leaves `first` as `nullptr`.
 
 **How many KB leaked before the panic in step 4? The chip has 264 KB of RAM, so why not
 264?**
 
-> _Answer:_
+> _Answer:_ It leaked **235 KB** before `*** PANIC *** Out of memory`. The heap is only
+> the part of RAM that nothing else uses:
+> - The 264 KB are 256 KB of main SRAM (`0x20000000`–`0x2003FFFF`) plus two 4 KB scratch
+>   banks (`0x20040000`–`0x20041FFF`), which hold the stacks of core 0 and core 1. The
+>   heap can't grow into them.
+> - The first ~18.7 KB of main SRAM hold the global and static variables (`.data`/`.bss`,
+>   including SDK and stdio buffers) and code the SDK copies into RAM, so the first block
+>   was at `0x20004ab8`, not at `0x20000000`.
+> - Every `new int[256]` costs more than 1 KB: the addresses go up by `0x408` = 1032 bytes
+>   each time, i.e. 1024 bytes of data plus 8 bytes of bookkeeping the allocator stores
+>   next to each block.
 >
+> The last block started at `0x2003fa08` and ended at `0x2003fe10`. The next one would
+> have crossed the end of the heap at `0x20040000`, so `new` failed and the SDK panicked.
 
 ---
 
@@ -152,20 +173,28 @@ it worked.
 
 ### Checklist
 
-- [ ] By value: LED stays off
-- [ ] By pointer: LED blinks
-- [ ] By reference: LED blinks
+- [x] By value: LED stays off
+- [x] By pointer: LED blinks
+- [x] By reference: LED blinks
 
 **Why does the LED stay off with `toggle_by_value()`?**
 
-> _Answer:_
->
+> _Answer:_ Pass by value copies the argument. The parameter `led_on` inside
+> `toggle_by_value()` is a separate local bool in the function's stack frame that starts
+> with the same value. The function flips only that copy, and the copy is destroyed when
+> the function returns. `main()`'s `led_on` is never touched, so it stays `false` and the
+> LED stays off.
 
 **A pointer can be `nullptr`, a reference can't. Which of the two would you use for this
 function, and why?**
 
-> _Answer:_
->
+> _Answer:_ A reference (`bool&`). The function always needs exactly one bool to flip, and
+> "no bool" is never a valid input. A reference can't be `nullptr` and can't be reseated,
+> so the function needs no null check, the body is simpler (`led_on = !led_on` instead of
+> `*led_on = !*led_on`) and the call is simpler (`led_on` instead of `&led_on`). With a
+> pointer, a `nullptr` argument would make `*led_on` undefined behaviour (a crash) unless
+> I added a check. A pointer only makes sense when "no object" is a meaningful option,
+> or when a C API requires one (like the SDK's `void* user_data` in Exercise 2).
 
 ---
 

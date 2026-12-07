@@ -6,32 +6,22 @@
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
 
-constexpr uint LED_PIN {7};     // uint: the SDK's pin type
+constexpr uint LED_PIN {7};
 constexpr uint BUTTON_PIN {10};
-// uint32_t: matches the SDK's time functions.
-// 32-bit: this CPU's natural size, so no extra work.
-constexpr std::uint32_t POLL_MS {50};  // how long main() is "busy" between checks for a press
+constexpr std::uint32_t POLL_MS {50};
 
-// State of the current round, shared between button_isr() and main().
-// Every field fits the CPU's 32-bit word, so each is read and written in one go:
-// no torn reads, so the ISR can't leave one half-written.
 struct Round
 {
-    std::uint32_t start_us;  // when the LED lit up (written by main)
-    std::uint32_t stop_us;   // when the button was pressed (written by the ISR)
-    bool pressed;            // set by the ISR, cleared by main at the start of every round
+    std::uint32_t start_us;
+    std::uint32_t stop_us;
+    bool pressed;
 };
 
-// Internal linkage: only this translation unit (this .cpp and the headers it includes)
-// can see these names. static on each one does the same.
 namespace
 {
-    // volatile: button_isr() changes it behind main()'s back.
     volatile Round round_state {};
 }
 
-// The ISR's only job, and the time-critical one: note *when* the press happened.
-// Everything else (maths, printing) is deferred to main().
 void button_isr(uint gpio, std::uint32_t events)
 {
     if (gpio != BUTTON_PIN || (events & GPIO_IRQ_EDGE_RISE) == 0u)
@@ -39,10 +29,11 @@ void button_isr(uint gpio, std::uint32_t events)
         return;
     }
 
-    // TODO 1: if round_state.pressed is still false, store the current time
-    //         (time_us_32()) in round_state.stop_us and set round_state.pressed.
-    //         Only the first press of a round counts, so bounce and extra presses
-    //         can't overwrite it.
+    if (!round_state.pressed)
+    {
+        round_state.stop_us = time_us_32();
+        round_state.pressed = true;
+    }
 }
 
 int main()
@@ -64,12 +55,10 @@ int main()
         sleep_ms(10);
     }
 
-    // <random>: an engine makes the numbers, a distribution fits them to a range.
-    // The microsecond you pressed "start" is unpredictable, so it makes a good seed.
     std::minstd_rand random_engine {round_state.stop_us};
-    std::uniform_int_distribution<std::uint32_t> wait_ms {1000, 5000};  // 1-5 s, so you can't count along
+    std::uniform_int_distribution<std::uint32_t> wait_ms {1000, 5000};
 
-    std::uint32_t best_us {std::numeric_limits<std::uint32_t>::max()};  // max = "no best time yet"
+    std::uint32_t best_us {std::numeric_limits<std::uint32_t>::max()};
 
     while (true)
     {
@@ -80,9 +69,11 @@ int main()
         std::cout << "Get ready..." << std::endl;
         sleep_ms(wait_ms(random_engine));
 
-        // TODO 2 (step 4): if round_state.pressed is already true here, the player
-        //                  pressed before the LED lit. Print "Too early!" and
-        //                  `continue` to the next round.
+        if (round_state.pressed)
+        {
+            std::cout << "Too early!" << std::endl;
+            continue;
+        }
 
         round_state.start_us = time_us_32();
         gpio_put(LED_PIN, true);
@@ -94,11 +85,8 @@ int main()
         const std::uint32_t noticed_us {time_us_32()};
         gpio_put(LED_PIN, false);
 
-        // Reaction time: when the ISR saw the press, minus when the LED lit.
-        // Unsigned subtraction wraps like the timer does, so this stays correct.
         const std::uint32_t reaction_us {round_state.stop_us - round_state.start_us};
 
-        // Keep the fastest round so far.
         if (reaction_us < best_us)
         {
             best_us = reaction_us;

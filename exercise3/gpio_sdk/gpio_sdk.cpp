@@ -12,11 +12,11 @@ int main()
 
     gpio_init(BUTTON_PIN);
     gpio_set_dir(BUTTON_PIN, GPIO_IN);
-    gpio_pull_down(BUTTON_PIN);  // enable internal pull-down: unpressed reads LOW
+    gpio_pull_down(BUTTON_PIN);
 
     while (true)
     {
-        gpio_put(LED_PIN, gpio_get(BUTTON_PIN));  // gpio_get: read the pin's current level
+        gpio_put(LED_PIN, gpio_get(BUTTON_PIN));
         sleep_ms(10);
     }
 }
