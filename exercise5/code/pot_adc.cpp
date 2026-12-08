@@ -4,25 +4,20 @@
 #include "hardware/adc.h"
 #include "pico/stdlib.h"
 
-constexpr uint POT_PIN {26};             // GP26 is ADC input 0
+constexpr uint POT_PIN {26};
 constexpr uint POT_ADC_INPUT {0};
-constexpr float VREF {3.3f};             // highest voltage the ADC reads
-constexpr float ADC_MAX {4095.0f};       // 12 bits: 0 to 4095
-constexpr float POT_OHMS {10000.0f};     // the value printed on your pot (B10K = 10 kOhm)
+constexpr float VREF {3.3f};
+constexpr float ADC_MAX {4095.0f};
+constexpr float POT_OHMS {10000.0f};
 
-// Raw ADC reading to volts.
 float raw_to_volts(std::uint16_t raw)
 {
-    // TODO 1: divide raw by ADC_MAX. That gives 0.0 to 1.0, how far the knob is turned.
-    //         Multiply that by VREF to get volts.
-    return 0.0f;
+    return raw / ADC_MAX * VREF;
 }
 
-// Raw ADC reading to ohms, from the knob to GND.
 float raw_to_ohms(std::uint16_t raw)
 {
-    // TODO 2: same idea, with POT_OHMS instead of VREF.
-    return 0.0f;
+    return raw / ADC_MAX * POT_OHMS;
 }
 
 int main()
@@ -30,8 +25,8 @@ int main()
     stdio_init_all();
 
     adc_init();
-    adc_gpio_init(POT_PIN);           // GP26 becomes an analog input
-    adc_select_input(POT_ADC_INPUT);  // read from input 0
+    adc_gpio_init(POT_PIN);
+    adc_select_input(POT_ADC_INPUT);
 
     std::cout << "pot_adc started. Turn the knob." << std::endl;
 
@@ -41,7 +36,8 @@ int main()
 
         std::cout << "raw " << raw
                   << "  volts " << raw_to_volts(raw)
-                  << "  ohms " << raw_to_ohms(raw) << std::endl;
+                  << "  ohms " << raw_to_ohms(raw)
+                  << "  9-bit " << (raw >> 3) << std::endl;
 
         sleep_ms(250);
     }

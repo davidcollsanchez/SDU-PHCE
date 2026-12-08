@@ -69,29 +69,30 @@ same.
 | Line | `x` | `y` |
 |---|---|---|
 | start | 1 | 2 |
-| by value | | |
-| by pointer | | |
-| by reference | | |
+| by value | 1 | 2 |
+| by pointer | 2 | 1 |
+| by reference | 1 | 2 |
 
 ### Checklist
 
-- [ ] TODO 1 and 2 filled in
-- [ ] Table filled in
+- [x] TODO 1 and 2 filled in
+- [x] Table filled in
 
 **Why did `swap_by_value()` not swap?**
 
 > _Answer:_
->
+> It got copies of `x` and `y`. It swapped the copies, and they were thrown away when the
+> function returned. `x` and `y` in `main()` were never touched.
 
 **The last line shows `x = 1` again. Why?**
 
 > _Answer:_
->
+> The reference swap did work. After the pointer swap, `x = 2` and `y = 1`, and the
+> reference swap swapped them back to `x = 1`, `y = 2`. Two real swaps cancel out.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/swap.cpp`
 
 ---
 
@@ -156,24 +157,29 @@ when to stop.
 
 ### Checklist
 
-- [ ] `sum_to(10) = 55`
-- [ ] `factorial(5) = 120`
-- [ ] Step 6 tried, then fixed
+- [x] `sum_to(10) = 55`
+- [x] `factorial(5) = 120`
+- [x] Step 6 tried, then fixed
 
 **What does the base case in `sum_to()` do?**
 
 > _Answer:_
->
+> It stops the recursion. For `n == 0` it returns 0 directly without calling `sum_to()`
+> again. Every call before it then gets an answer back: `sum_to(1)` = 1 + 0,
+> `sum_to(2)` = 2 + 1, ... up to `sum_to(10)` = 55.
 
 **What happened in step 6? Why?**
 
 > _Answer:_
->
+> It counted past 0 into negative numbers and then the board froze / printed garbage.
+> Without the base case `countdown()` never stops calling itself. Every call puts a new
+> frame (`n`, the return address, saved registers) on the stack, and none of them is
+> removed because no call ever returns. The Pico's stack is only a few KB, so it overflows
+> and overwrites other memory: a stack overflow.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/recursion.cpp`
 
 ---
 
