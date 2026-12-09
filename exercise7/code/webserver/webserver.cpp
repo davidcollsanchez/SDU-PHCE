@@ -7,27 +7,23 @@
 
 #include "Connection.h"
 
+constexpr std::uint32_t LED_PIN {7};
+constexpr std::uint32_t BUTTON_PIN {10};
+constexpr std::uint32_t TEMP_ADC_INPUT {4};
+constexpr float VREF {3.3f};
+constexpr float ADC_STEPS {4096.0f};
+constexpr float SENSOR_REF_TEMP {27.0f};
+constexpr float SENSOR_REF_VOLTS {0.706f};
+constexpr float SENSOR_VOLTS_PER_C {0.001721f};
+constexpr std::int64_t US_PER_S {1000000};
+constexpr std::uint32_t IDLE_MS {20};
 
-constexpr std::uint32_t LED_PIN {7};        // PicoBricks red LED
-constexpr std::uint32_t BUTTON_PIN {10};    // PicoBricks button
-constexpr std::uint32_t TEMP_ADC_INPUT {4}; // on-chip temperature sensor
-constexpr float VREF {3.3f};                // highest voltage the ADC reads
-constexpr float ADC_STEPS {4096.0f};        // 12-bit ADC
-constexpr float SENSOR_REF_TEMP {27.0f};    // RP2040 datasheet: at 27 C ...
-constexpr float SENSOR_REF_VOLTS {0.706f};  // ... the sensor gives 0.706 V
-constexpr float SENSOR_VOLTS_PER_C {0.001721f};  // and drops 1.721 mV per degree
-constexpr std::int64_t US_PER_S {1000000};  // microseconds in a second
-constexpr std::uint32_t IDLE_MS {20};       // pause in the main loop
-
-
-// Reads the on-chip temperature sensor, in degrees Celsius (Session 2)
 float read_temperature()
 {
     adc_select_input(TEMP_ADC_INPUT);
     const float voltage = adc_read() * VREF / ADC_STEPS;
     return SENSOR_REF_TEMP - (voltage - SENSOR_REF_VOLTS) / SENSOR_VOLTS_PER_C;
 }
-
 
 int main()
 {
@@ -50,9 +46,6 @@ int main()
     adc_init();
     adc_set_temp_sensor_enabled(true);
 
-    // SSIs fill in the tags in index.shtml, like <!--#uptime-->
-
-    // Seconds since the hotspot started
     HTTPServer::AddSSIHandler({"uptime",
         []() -> std::string
         {
@@ -61,7 +54,6 @@ int main()
         }
     });
 
-    // The red LED - ON or OFF
     HTTPServer::AddSSIHandler({"led",
         []() -> std::string
         {
@@ -69,7 +61,6 @@ int main()
         }
     });
 
-    // The button - PRESSED or RELEASED
     HTTPServer::AddSSIHandler({"button",
         []() -> std::string
         {
@@ -77,14 +68,13 @@ int main()
         }
     });
 
-    // TODO 1: add an SSI "temp" with the chip temperature.
+    HTTPServer::AddSSIHandler({"temp",
+        []() -> std::string
+        {
+            return std::to_string(read_temperature());
+        }
+    });
 
-
-    // ===================================================================
-
-    // CGIs are routes: a path, and the page to send back
-
-    // "/led/on" switches the red LED on
     tCGI cgi_on;
     cgi_on.pcCGIName = "/led/on";
     cgi_on.pfnCGIHandler = [](int, int, char *[], char *[]) -> const char*
@@ -94,13 +84,16 @@ int main()
     };
     HTTPServer::AddCGIHandler(cgi_on);
 
-    // TODO 2: add a CGI "/led/off" that switches the red LED off.
+    tCGI cgi_off;
+    cgi_off.pcCGIName = "/led/off";
+    cgi_off.pfnCGIHandler = [](int, int, char *[], char *[]) -> const char*
+    {
+        gpio_put(LED_PIN, false);
+        return "/index.shtml";
+    };
+    HTTPServer::AddCGIHandler(cgi_off);
 
-
-    // ===================================================================
-
-    HTTPServer::Init();                              // INIT of the HTTPServer, start of the webserver
-
+    HTTPServer::Init();
 
     while (true)
     {

@@ -6,8 +6,6 @@
 
 constexpr std::uint32_t REPEAT_MS {5000};
 
-// A fraction like 3/4. Always stored reduced, with the sign on top.
-// The denominator must not be 0.
 class Fraction
 {
 public:
@@ -22,7 +20,6 @@ public:
 
     void print() const { std::cout << numerator_ << '/' << denominator_; }
 
-    // Adds other to this Fraction
     Fraction& operator+=(const Fraction& other)
     {
         numerator_ = numerator_ * other.denominator_ + other.numerator_ * denominator_;
@@ -31,14 +28,25 @@ public:
         return *this;
     }
 
-    // TODO 1: add operator+ (adds two Fractions).
+    Fraction operator+(const Fraction& other) const
+    {
+        Fraction result {*this};
+        result += other;
+        return result;
+    }
 
-    // TODO 2: add operator* with an int on the right (half * 3).
+    Fraction operator*(int factor) const
+    {
+        return Fraction {numerator_ * factor, denominator_};
+    }
 
-    // TODO 3: add operator== (true if both Fractions are the same number).
+    bool operator==(const Fraction& other) const
+    {
+        return numerator_ == other.numerator_ && denominator_ == other.denominator_;
+    }
 
 private:
-    void reduce()  // 2/4 becomes 1/2, 1/-2 becomes -1/2
+    void reduce()
     {
         const int divisor {std::gcd(numerator_, denominator_)};
         numerator_ /= divisor;
@@ -54,8 +62,6 @@ private:
     int denominator_;
 };
 
-// Subtracts two Fractions. A non-member: both operands are parameters, and it
-// uses the public numerator() and denominator().
 Fraction operator-(const Fraction& left, const Fraction& right)
 {
     const int numerator {left.numerator() * right.denominator()
@@ -63,7 +69,10 @@ Fraction operator-(const Fraction& left, const Fraction& right)
     return Fraction {numerator, left.denominator() * right.denominator()};
 }
 
-// TODO 4: add operator* with an int on the left (3 * half).
+Fraction operator*(int factor, const Fraction& fraction)
+{
+    return fraction * factor;
+}
 
 void show(const char* label, const Fraction& fraction)
 {
@@ -90,8 +99,10 @@ int main()
         show("sum           = ", sum);
         show("half - third  = ", half - third);
 
-        // TODO 5: show half + third, half * 3 and 3 * half. Print "sum == 1/1: yes"
-        //         or "no", using ==.
+        show("half + third  = ", half + third);
+        show("half * 3      = ", half * 3);
+        show("3 * half      = ", 3 * half);
+        std::cout << "sum == 1/1: " << (sum == Fraction {1, 1} ? "yes" : "no") << std::endl;
 
         std::cout << std::endl;
         sleep_ms(REPEAT_MS);

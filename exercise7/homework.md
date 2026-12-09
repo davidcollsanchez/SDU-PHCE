@@ -35,38 +35,49 @@ Adding 1 to `a/b` gives `(a + b)/b`.
 
 | Line | Your output |
 |---|---|
-| `-f`, then `f` | |
-| `++f`, then `f` | |
-| `f++`, then `f` | |
-| `--f`, then `f` | |
-| `f--`, then `f` | |
+| `-f`, then `f` | -3/4, then 3/4 |
+| `++f`, then `f` | 7/4, then 7/4 |
+| `f++`, then `f` | 7/4, then 11/4 |
+| `--f`, then `f` | 7/4, then 7/4 |
+| `f--`, then `f` | 7/4, then 3/4 |
 
 ### Checklist
 
-- [ ] TODO 1-4 filled in; the table filled in
-- [ ] `-f` leaves `f` as it is
-- [ ] The postfix forms use the prefix forms
+- [x] TODO 1-4 filled in; the table filled in
+- [x] `-f` leaves `f` as it is
+- [x] The postfix forms use the prefix forms
 
 **Why does `f++` show the old value? Why must postfix return a copy, not a reference?**
 
 > _Answer:_
->
+> Postfix copies `*this` first, then adds 1 to the object, and returns the copy. So the
+> expression `f++` has the old value (7/4), while `f` itself is already 11/4.
+> It can't return a reference to `*this`, because that already has the new value. And it can't
+> return a reference to `copy`, because `copy` is a local variable that is destroyed when the
+> function ends: the reference would dangle. So it returns the copy by value.
 
 **Why is `operator-` `const`, but `operator++` is not?**
 
 > _Answer:_
->
+> `-f` only reads `f` and returns a new `Fraction`, so it can promise not to change the
+> object. That also makes it work on a `const Fraction`. `++f` changes `numerator_` of the
+> object itself. In a `const` member function that would be a compile error.
 
 **Add `show("f   = ", Fraction {1, 0});` and run. What do you get? Why does `reduce()` not
 stop it? How could the constructor protect the class?**
 
 > _Answer:_
->
+> It prints `f   = 1/0`: no error, just an invalid fraction. `reduce()` divides by `gcd(1,
+> 0)`, which is 1, so nothing changes and it never checks for 0. (`Fraction {0, 0}` is worse:
+> `gcd(0, 0)` is 0, so `reduce()` itself divides by 0.)
+> The constructor should check `denominator` before it calls `reduce()`, and refuse 0: throw
+> `std::invalid_argument`, or, as exceptions are off by default in the Pico SDK, stop with
+> `hard_assert(denominator != 0)`. Then a `Fraction` with denominator 0 can never exist, and
+> no other function has to check.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/fraction_unary.cpp`
 
 *Read more (optional): Beginning C++17, Chapter 12 ("Overloading Unary Operators",
 "Overloading the Increment and Decrement Operators").*
@@ -97,25 +108,31 @@ the starter.
 
 ### Checklist
 
-- [ ] TODO 5 and 6 filled in
-- [ ] `show()` uses `<<`; `print()` is gone
-- [ ] Same output as before
+- [x] TODO 5 and 6 filled in
+- [x] `show()` uses `<<`; `print()` is gone
+- [x] Same output as before
 
 **Change `operator<<` to return `void` and build. What is the error for TODO 6? Why?
 Then change it back.**
 
 > _Answer:_
->
+> `error: invalid operands of types 'void' and 'const char [8]' to binary 'operator<<'`.
+> `<<` runs from left to right: `((std::cout << "f = ") << f) << ", -f = "`. Each `<<` needs
+> the stream on its left, and gets it from the one before. If `std::cout << f` returns `void`,
+> the next `<<` has nothing to write to. Returning `stream` is what makes chaining work.
+> `show()` fails too, because it writes `<< std::endl` after the fraction.
 
 **Why does `operator<<` write into `stream`, not into `std::cout`?**
 
 > _Answer:_
->
+> `stream` is whatever is on the left of `<<`. With `std::cout << f` it is `std::cout`, but it
+> can be any `std::ostream`, like a `std::ostringstream` (text in memory) or a file. If the
+> function wrote into `std::cout`, then `text << f` would print to the Serial Monitor and
+> leave `text` empty.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/fraction_unary.cpp`
 
 ---
 

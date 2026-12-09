@@ -76,53 +76,91 @@ on your phone**:
 
 - [ ] A new cat fact on each button press
 - [ ] Output for `/nothing` read (step 6)
-- [ ] Hotspot name and password only in `wifi.cmake`; `git status` does not list it
-- [ ] `extern "C"` error read (step 7)
+- [x] Hotspot name and password only in `wifi.cmake`; `git status` does not list it
+- [x] `extern "C"` error read (step 7)
 
 **What does `request` hold before it is sent? Which function gets the response, and where
 does the response end up?**
 
 > _Answer:_
->
+> Before it is sent, `request` holds everything needed for one HTTPS GET: the host name
+> (`catfact.ninja`), the path (`/fact`), the function to call with the response (`recv_fn =
+> on_body`), the argument for that function (`callback_arg = &body`) and the TLS configuration
+> (which also makes the port 443). Everything else is zero, because of `request {}`.
+> `on_body()` gets the response. lwIP calls it once for each piece that arrives, so it can run
+> several times for one response. It casts `arg` back to `std::string*` and adds the bytes to
+> it, so the response body ends up in the local variable `body` in `main()`.
 
 **What is the `Body:` line? Which part does `extract_fact()` pick out, and how?**
 
 > _Answer:_
->
+> The `Body:` line is the whole body of the HTTP response: JSON text like
+> `{"fact":"...","length":...}`. The status line and the headers are not in it. (Sometimes the
+> server sends the body in pieces. Then the length of each piece is in the text too.)
+> `extract_fact()` picks out only the text of the `"fact"` value. `find()` looks for
+> `"fact":"`, the text starts right after that key, a second `find()` looks for the next `"`,
+> and `substr(from, end - from)` copies what is in between. If the key is missing, `find()`
+> gives `std::string::npos` and the function returns `(no fact in: ...)`. Weakness: a `\"`
+> inside the fact would cut the text off too early.
 
 **What did step 6 print? What is `result` then? Where does the server say that something
 went wrong?**
 
 > _Answer:_
->
+> With `/nothing` the program prints no `Request failed`. It prints `Body:` with the server's
+> error text instead of a fact, then `Fact 1: (no fact in: ...)` with that same text, because
+> `extract_fact()` finds no `"fact"` key in it.
+> `result` is still 0 (`HTTPC_RESULT_OK`). `result` only says that the transfer worked:
+> connected, request sent, complete response received. The server says that something went
+> wrong in the HTTP status code, in the first line of the response: `404 Not Found`. 4xx means
+> the client made the mistake, here a path that does not exist. The program never looks at the
+> status code. To see it, set `request.result_fn` and read its `srv_res` parameter.
 
 **What is the difference between station mode (STA) and access point mode (AP)? Which
 mode is your phone in while it runs the hotspot?**
 
 > _Answer:_
->
+> STA: the device joins a network that already exists, with its name and password, and gets an
+> IP address from it. AP: the device makes the network, and others join it. The phone is the
+> access point while it runs the hotspot, and the Pico is the station. (Towards the mobile
+> network the phone is a client, which is where the internet comes from.)
 
 **What was the error in step 7? Is it from the compiler or the linker? Why?**
 
 > _Answer:_
->
+> ``undefined reference to `http_client_request_sync(async_context*,
+> EXAMPLE_HTTP_REQUEST*)'``, then `collect2: error: ld returned 1 exit status`.
+> It is from the linker (`ld`). The compiler is happy: the header declares the function, so
+> the call is valid. But without `extern "C"` the C++ compiler thinks it is a C++ function and
+> mangles the name (adds the parameter types to it). `example_http_client_util.c` is compiled
+> as C, so its symbol is plain `http_client_request_sync`. The two names don't match, so the
+> linker can't find the function. `extern "C"` tells C++ to use the plain C name.
 
 **The TLS configuration gets no certificate (`nullptr, 0`). The data is encrypted. Can
 you be sure you talk to the real catfact.ninja?**
 
 > _Answer:_
->
+> No. TLS gives encryption, integrity and server authentication, but authentication needs a
+> trusted (CA) certificate to check the server's certificate against. With `nullptr, 0` the
+> Pico has none, so it accepts any certificate. Someone in between (a fake hotspot or a false
+> DNS answer) could pretend to be catfact.ninja. The connection would still be encrypted, but
+> to the wrong server. Fine for cat facts, not for passwords or control commands.
 
 **Why are the hotspot name and password in `wifi.cmake`, not in `catfact.cpp` or
 `CMakeLists.txt`? What happens if you delete `wifi.cmake` and build?**
 
 > _Answer:_
->
+> `catfact.cpp` and `CMakeLists.txt` are committed and pushed, so a password in them would be
+> visible to everyone with access, and it stays in the Git history even if it is deleted
+> later. `wifi.cmake` is in `.gitignore`, so it stays on my PC. CMake reads it and passes the
+> values to the compiler as macros (`WIFI_SSID`, `WIFI_PASSWORD`).
+> Without `wifi.cmake` the build stops in CMake, before anything is compiled: `CMake Error ...
+> include could not find requested file: .../wifi.cmake`. The password is still in the
+> finished program (`.uf2`), so that file should not be shared either.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/catfact/catfact.cpp`, `code/CMakeLists.txt`
 
 *Read more (optional): Real-Time C++, Sect. 6.6 ("Understand Name Mangling and
 De-mangling"), pp. 121-123: why C++ names don't match C names. Beginning C++17,
@@ -208,25 +246,40 @@ stops.
 run? Why does the number change only when you reload?**
 
 > _Answer:_
->
+> The lambda given to `HTTPServer::AddSSIHandler({"uptime", ...})` in `webserver.cpp`. It
+> takes the time since the hotspot started, in seconds, and returns it with
+> `std::to_string()`.
+> It is only registered at start-up. It runs each time the server sends `index.shtml` and
+> reaches the tag, so once per request. The browser gets finished text, with the number
+> already in it, and nothing in the page asks again. HTTP is request/response: the server
+> can't push a new number by itself. A reload is a new GET, so the lambda runs again.
 
 **Set `AP_SSID` to the name of a network near you, like your phone's hotspot. Build and
 run. What does the Pico print? Put your own name back.**
 
 > _Answer:_
->
+> `HTTP Server Error: A WiFi called <name> is already around. Pick a unique AP_SSID in
+> wifi.cmake`, then `HTTP Server Error: Hotspot not started. Exiting with -1`.
+> The Pico scans for networks first (in station mode) and stops if one has the same name.
+> `Init()` returns -1, so there is no hotspot and no web server. `main()` ignores the return
+> value and just keeps looping.
 
 **Click LED on, then LED off. Use the back button once and press F5. What does the
 browser ask for, and what happens to the LED? A REST API would not change the LED on a
 GET. Why is that a good rule?**
 
 > _Answer:_
->
+> The back button goes back to the address `/led/on`. Going back can show a saved copy of the
+> page, or already ask the server again: the browser decides. F5 always sends `GET /led/on`
+> again, so the LED switches on, although I only wanted to reload the page.
+> A GET should only read. Browsers repeat GETs whenever they like (reload, back, preloading
+> links, crawlers), so a GET that changes something can run again without anyone meaning to.
+> If GET never changes state, repeating it is always safe. REST would use `GET /api/led` to
+> read and `PUT /api/led` with `{"state": true}` to change it.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/webserver/webserver.cpp`, `code/CMakeLists.txt`
 
 *Read more (optional): Beginning C++17, Chapter 18 ("Lambda Expressions", "The
 std::function<> Template"): the handlers in `HTTPServer`. Real-Time C++, Sect. 6.18 ("Use
@@ -266,43 +319,57 @@ The starter keeps every `Fraction` reduced with `std::gcd()`: `2/4` becomes `1/2
 
 | Line | Your output |
 |---|---|
-| `half + third` | |
-| `half * 3` | |
-| `3 * half` | |
-| `sum` | |
-| `sum == 1/1` | |
+| `half + third` | 5/6 |
+| `half * 3` | 3/2 |
+| `3 * half` | 3/2 |
+| `sum` | 1/1 |
+| `sum == 1/1` | yes |
 
 ### Checklist
 
-- [ ] TODO 1-5 filled in; the table filled in
-- [ ] `operator+` uses `operator+=`
-- [ ] Errors read (steps 9 and 10)
+- [x] TODO 1-5 filled in; the table filled in
+- [x] `operator+` uses `operator+=`
+- [x] Errors read (steps 9 and 10)
 
 **Why does `operator+=` return `Fraction&`, but `operator+` returns `Fraction`?**
 
 > _Answer:_
->
+> `a += b` changes `a`, and `a` still exists after the call, so it can return a reference to
+> it (`*this`): no copy, and `(a += b) += c` keeps working on `a`.
+> `a + b` must not change `a`. The sum is a new object, `result`, local to the function. It is
+> destroyed when the function returns, so a reference to it would dangle. It has to be
+> returned by value.
 
 **What was the error in step 9? Why can't `3 * half` use a member function?**
 
 > _Answer:_
->
+> `error: no match for 'operator*' (operand types are 'int' and 'const Fraction')`.
+> A member operator is called on its left operand: `half * 3` is `half.operator*(3)`. In `3 *
+> half` the left operand is an `int`. An `int` is not a class and has no member functions, so
+> `3.operator*(half)` can't exist. A non-member gets both operands as parameters,
+> `operator*(3, half)`, so the `int` can be on the left.
 
 **What was the error in step 10? Which operator would make `half + 1` work?**
 
 > _Answer:_
->
+> `error: no match for 'operator+' (operand types are 'const Fraction' and 'int')`, with the
+> note `no known conversion for argument 1 from 'int' to 'const Fraction&'`.
+> `Fraction operator+(int number) const` would make it work, as a member: `return *this +
+> Fraction {number, 1};`. (Or a constructor `Fraction(int)` without `explicit`: then the
+> compiler turns `1` into `1/1` by itself and uses the `operator+` that is already there.)
 
 **`sum` is `1/3 + 1/3 + 1/3`. What would `sum == Fraction {1, 1}` give without
 `reduce()`? Why?**
 
 > _Answer:_
->
+> `false` ("no"). Without `reduce()`, `sum` goes 0/1, 1/3, 6/9, 27/27. `operator==` compares
+> the members: 27 == 1 is false, although 27/27 and 1/1 are the same number. It only works
+> because every `Fraction` is stored reduced, so each number has exactly one form. Without
+> `reduce()`, `==` would have to cross-multiply: `a * d == c * b`.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/fraction.cpp`
 
 *Read more (optional): Beginning C++17, Chapter 12 ("Implementing an Overloaded
 Operator", "Nonmember Operator Functions", "Implementing One Operator in Terms of

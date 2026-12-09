@@ -6,8 +6,6 @@
 
 constexpr std::uint32_t REPEAT_MS {5000};
 
-// A fraction like 3/4. Always stored reduced, with the sign on top.
-// The denominator must not be 0.
 class Fraction
 {
 public:
@@ -20,21 +18,23 @@ public:
     int numerator() const { return numerator_; }
     int denominator() const { return denominator_; }
 
-    void print() const { std::cout << numerator_ << '/' << denominator_; }
+    Fraction operator-() const
+    {
+        return Fraction {-numerator_, denominator_};
+    }
 
-    // TODO 1: add operator- with no parameter. It returns the negated fraction
-    //         and leaves this one as it is.
-
-    // Prefix ++: adds 1, gives the new value
     Fraction& operator++()
     {
         numerator_ += denominator_;
         return *this;
     }
 
-    // TODO 2: add the prefix --. It takes away 1, like ++ adds it.
+    Fraction& operator--()
+    {
+        numerator_ -= denominator_;
+        return *this;
+    }
 
-    // Postfix ++: adds 1, gives the old value. Uses the prefix ++.
     const Fraction operator++(int)
     {
         const Fraction copy {*this};
@@ -42,10 +42,15 @@ public:
         return copy;
     }
 
-    // TODO 3: add the postfix --, like the postfix ++.
+    const Fraction operator--(int)
+    {
+        const Fraction copy {*this};
+        --(*this);
+        return copy;
+    }
 
 private:
-    void reduce()  // 2/4 becomes 1/2, 1/-2 becomes -1/2
+    void reduce()
     {
         const int divisor {std::gcd(numerator_, denominator_)};
         numerator_ /= divisor;
@@ -61,20 +66,20 @@ private:
     int denominator_;
 };
 
-// True if both Fractions are the same number. A non-member: both operands are
-// parameters, and it uses the public numerator() and denominator().
 bool operator==(const Fraction& left, const Fraction& right)
 {
     return left.numerator() == right.numerator() && left.denominator() == right.denominator();
 }
 
-// TODO 5: add operator<< for std::ostream and Fraction. It prints like print().
+std::ostream& operator<<(std::ostream& stream, const Fraction& fraction)
+{
+    stream << fraction.numerator() << '/' << fraction.denominator();
+    return stream;
+}
 
 void show(const char* label, const Fraction& fraction)
 {
-    std::cout << label;
-    fraction.print();
-    std::cout << std::endl;
+    std::cout << label << fraction << std::endl;
 }
 
 int main()
@@ -86,19 +91,22 @@ int main()
         Fraction f {3, 4};
         show("f   = ", f);
 
-        // TODO 4: show -f, then f.
+        show("-f  = ", -f);
+        show("f   = ", f);
 
         show("++f = ", ++f);
         show("f   = ", f);
         show("f++ = ", f++);
         show("f   = ", f);
 
-        // TODO 4 (continued): show --f and f--, each followed by f, like ++.
+        show("--f = ", --f);
+        show("f   = ", f);
+        show("f-- = ", f--);
+        show("f   = ", f);
 
-        // After the -- lines, f is 3/4 again
         std::cout << "f == 3/4: " << (f == Fraction {3, 4} ? "yes" : "no") << std::endl;
 
-        // TODO 6: print f, -f and f++ again, in one line, with << only.
+        std::cout << "f = " << f << ", -f = " << -f << ", f++ = " << f++ << std::endl;
 
         std::cout << std::endl;
         sleep_ms(REPEAT_MS);
