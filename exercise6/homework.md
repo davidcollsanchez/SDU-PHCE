@@ -30,26 +30,29 @@ the objects `main()` creates.
 
 ### Checklist
 
-- [ ] Three classes, with all members, `+`/`-` and types
-- [ ] `MAX_LEVEL` and `MAX_VALUE` underlined
-- [ ] Namespaces `hw` and `app` in the class names; two arrows from `Application`
-- [ ] Three objects, names underlined, with values; two links from `application`
-- [ ] Both `.png` committed
+- [x] Three classes, with all members, `+`/`-` and types
+- [x] `MAX_LEVEL` and `MAX_VALUE` underlined
+- [x] Namespaces `hw` and `app` in the class names; two arrows from `Application`
+- [x] Three objects, names underlined, with values; two links from `application`
+- [x] Both `.png` committed
 
 **Why does `PwmLed` have no arrow to `Potentiometer`?**
 
 > _Answer:_
->
+> `PwmLed` never uses a `Potentiometer`: it has no member, parameter or call of that type. It
+> only knows PWM. Only `Application` connects the two. That is the point of the split: each
+> class has one job and doesn't depend on the others, so each can be reused on its own.
 
 **Why are `MAX_LEVEL` and `MAX_VALUE` not in the object diagram?**
 
 > _Answer:_
->
+> `static` members belong to the class, not to an object. There is one copy for the whole
+> class, stored outside every object. An object diagram only shows the values each object
+> holds, so they appear only in the class diagram, underlined.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `img/dimmer_classes.png`, `img/dimmer_objects.png`
 
 *Read more (optional): Beginning C++17, Chapter 11 ("Static Members of a Class").
 Real-Time C++, Sect. 4.7 ("Class Relationships"), pp. 72-74: is-a, has-a and uses-a.*
@@ -78,19 +81,21 @@ the LED off. `toggle()` switches the LED: on becomes off, off becomes on.
 
 ### Checklist
 
-- [ ] Every member from the diagram, with the right `+`/`-`
-- [ ] `is_on()` is `const`; the constructor is `explicit`
-- [ ] The LED blinks; the Serial Monitor shows `on` and `off`
+- [x] Every member from the diagram, with the right `+`/`-`
+- [x] `is_on()` is `const`; the constructor is `explicit`
+- [x] The LED blinks; the Serial Monitor shows `on` and `off`
 
 **What does `explicit` stop? Write one line it would make fail.**
 
 > _Answer:_
->
+> `explicit` stops the one-parameter constructor from being used as an automatic (implicit)
+> conversion from `std::uint32_t` to `Led`. You have to call it directly: `Led led {LED_PIN};`.
+> This line fails: `Led led = LED_PIN;` →
+> `error: conversion from 'const uint32_t' to non-scalar type 'Led' requested`.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/led_class.cpp`
 
 ---
 

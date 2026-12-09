@@ -24,7 +24,6 @@ void hw::PwmLed::set_level(std::uint16_t level)
     level_ = level;
 
     std::uint16_t pin_level {level_};
-    // at MAX_LEVEL the pin is still low for one count per period
     if (pin_level == MAX_LEVEL)
     {
         pin_level = MAX_LEVEL + 1;

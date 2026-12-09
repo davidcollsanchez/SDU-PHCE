@@ -6,19 +6,17 @@
 
 namespace app
 {
-    // Uses a Potentiometer to set the brightness of a PwmLed.
     class Application
     {
     public:
         Application(const hw::Potentiometer& pot, hw::PwmLed& led);
 
-        void run();  // never returns
+        void run();
 
     private:
-        // references: Application uses these, it does not own them
         const hw::Potentiometer& pot_;
         hw::PwmLed& led_;
     };
 }
 
-#endif  // APPLICATION_H
+#endif

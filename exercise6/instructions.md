@@ -65,36 +65,46 @@ That is why `level` prints 256, not 255, with the knob fully right.
 
 | Knob | `raw` | `level` | duty cycle |
 |---|---|---|---|
-| fully left | | | |
-| middle | | | |
-| fully right | | | |
+| fully left | 14 | 0 | 0 % |
+| middle | 2206 | 137 | 53.5 % |
+| fully right | 4092 | 256 | 100 % |
 
 ### Checklist
 
-- [ ] TODO 1, 2 and 3 filled in; the knob dims the LED
-- [ ] Table filled in
-- [ ] 12-bit version tried (step 5)
+- [x] TODO 1, 2 and 3 filled in; the knob dims the LED
+- [x] Table filled in
+- [x] 12-bit version tried (step 5)
 
 **Why shift by 4? What would shifting left do?**
 
 > _Answer:_
->
+> The ADC gives 12 bits (0–4095), but with `wrap` 255 the PWM only takes 8 bits (0–255).
+> `>> 4` drops the 4 lowest bits, the same as dividing by 16: 4095 >> 4 = 255. Shifting left
+> multiplies by 16 instead (4095 << 4 = 65520). Every `raw` from 16 up then gives a `level` of
+> 256 or more, which is above `wrap`, so the LED would be fully on for almost the whole knob.
 
 **The system clock runs at 125 MHz. One period is `wrap + 1` counts. How many periods
 per second with `wrap` 255? Could you see it blink?**
 
 > _Answer:_
->
+> 125 000 000 / (255 + 1) = 125 000 000 / 256 ≈ 488 000 periods per second (≈ 488 kHz).
+> No. The eye stops seeing flicker at around 50–100 Hz. At 488 kHz the eye just averages the on
+> and off time, so the LED looks dimmer, not blinking.
 
 **What changed with 12 bits in step 5? Why?**
 
 > _Answer:_
->
+> With `wrap` 4095 there are 4096 levels instead of 256, so one step is 16 times smaller
+> (0.024 % instead of 0.39 % duty cycle). Near the dark end the 8-bit version gets brighter in
+> visible jumps (level 1 → 2 doubles the brightness, and the eye notices changes most in the
+> dark). The 12-bit version fades in smoothly. The cost: the ADC noise (≈ 10 steps) now goes
+> straight into `level`, so `level` jitters instead of standing still. The PWM frequency drops to
+> 125 MHz / 4096 ≈ 30.5 kHz, still far too fast to see. Fully right, `raw` is about 4092, never
+> 4095, so the LED stays at 99.9 % and never reaches `FULL_ON_LEVEL`.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/pwm_led.cpp`
 
 *Read more (optional): Real-Time C++, Sect. 9.4 ("A Software PWM Template Class"),
 pp. 181-185: the counter, the duty cycle and PWM hardware. Sect. 4.1 ("Object Oriented
@@ -139,31 +149,45 @@ parameter names.
 
 ### Checklist
 
-- [ ] TODO 1-3 filled in; the knob dims the LED
-- [ ] Destructor seen: LED off, `Dimmer destroyed` printed
-- [ ] `const` error read (step 5)
-- [ ] Jobs of `Dimmer` listed (step 6)
+- [x] TODO 1-3 filled in; the knob dims the LED
+- [x] Destructor seen: LED off, `Dimmer destroyed` printed
+- [x] `const` error read (step 5)
+- [x] Jobs of `Dimmer` listed (step 6)
 
 **In what order did `Dimmer created`, `Dimmer destroyed` and `main() is done` print?
 Why there?**
 
 > _Answer:_
->
+> `Dimmer created` first, then the 100 `raw … level …` lines and `last level …`, then
+> `Dimmer destroyed`, then `main() is done`. The constructor runs when `dimmer` is created at
+> the start of the inner block. The destructor runs by itself when `dimmer` goes out of scope,
+> at the `}` that closes that block, and switches the LED off. `main() is done` is printed after
+> that block, so it comes last.
 
 **What was the error in step 5? Why does `print_level()` need `level()` to be `const`?**
 
 > _Answer:_
->
+> `error: passing 'const Dimmer' as 'this' argument discards qualifiers [-fpermissive]`, with
+> the note `in call to 'uint16_t Dimmer::level()'`. `print_level()` gets a `const Dimmer&`, so
+> the object is read-only there. Only `const` member functions promise not to change the
+> object, so only they can be called on it. Without `const` the compiler has to assume
+> `level()` might change `level_`.
 
 **Which jobs does `Dimmer` do? What goes wrong with a second `Dimmer` on GP27?**
 
 > _Answer:_
->
+> Jobs: (1) set up the ADC and pick the pot's input, (2) set up the PWM pin, slice and wrap,
+> (3) read the pot, (4) turn `raw` into a `level` (the shift and the full-on fix), (5) set the
+> LED, (6) print, (7) switch the LED off in the destructor.
+> A second `Dimmer` on GP27: `adc_select_input()` only runs in the constructor, and the Pico has
+> one ADC. The input chosen last (GP27) stays selected, so both `update()`s read the light
+> sensor and the pot is ignored. `adc_init()` also runs twice, and the rule doesn't fit the light
+> sensor (about 430–1300 instead of 0–4095, and darker = higher). Everything is in one class, so
+> you can't reuse only the LED part or only the sensor part.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/dimmer_class.cpp`
 
 *Read more (optional): Beginning C++17, Chapter 11 ("Classes and Object-Oriented
 Programming", "Defining a Class", "Constructors", "Using a Member Initializer List",
@@ -216,44 +240,59 @@ One folder per namespace is usual; here all files share one, to keep it simple.
 
 ### Checklist
 
-- [ ] All files added; the project builds
-- [ ] TODO 1 and 2 filled in; the knob dims the LED
-- [ ] Namespace error read (step 6)
-- [ ] Reuse question answered (step 7)
+- [x] All files added; the project builds
+- [x] TODO 1 and 2 filled in; the knob dims the LED
+- [x] Namespace error read (step 6)
+- [x] Reuse question answered (step 7)
 
 **Why does `Potentiometer::read()` select its input every time? What would break without
 it, with two pots?**
 
 > _Answer:_
->
+> The Pico has one ADC with a multiplexer. The selected input is a setting of that one ADC,
+> not of the object. Without the select, `read()` reads whatever input was selected last. With
+> two pots, both objects would read the same pin. Selecting in every `read()` makes each object
+> read its own pin, whatever other objects did before.
 
 **What was the first error in step 6? What did the compiler suggest?**
 
 > _Answer:_
->
+> `error: 'PwmLed' was not declared in this scope; did you mean 'hw::PwmLed'?`
+> `PwmLed` only exists inside `namespace hw`, and `main()` is in the global namespace, so the
+> plain name is not found. The compiler suggested `hw::PwmLed`.
 
 **`ADC_TO_PWM_SHIFT` sits in a namespace without a name in `application.cpp`. Who can use
 it?**
 
 > _Answer:_
->
+> Only code in `application.cpp`. A namespace without a name gives its contents internal
+> linkage: no other `.cpp` file can see `ADC_TO_PWM_SHIFT`, and another file can have its own
+> `ADC_TO_PWM_SHIFT` without a clash.
 
 **`MAX_LEVEL` is `static`. How can you write `hw::PwmLed::MAX_LEVEL` without any `PwmLed`
 object? Where could `Application` use it?**
 
 > _Answer:_
->
+> A `static` member belongs to the class, not to one object. There is one copy, shared by all
+> `PwmLed` objects, and it exists even when no object does, so you reach it through the class
+> name with `::`. It is also `constexpr`, so it is a compile-time constant. `Application` could
+> use it instead of the fixed shift:
+> `raw * hw::PwmLed::MAX_LEVEL / hw::Potentiometer::MAX_VALUE`. Then the maths still works if
+> the LED or ADC range changes.
 
 **For the light-sensor LED, which classes can you reuse as they are? What would you
 change?**
 
 > _Answer:_
->
+> `PwmLed` as it is, with another pin. `Potentiometer` as it is too: it only reads an ADC pin,
+> so `hw::Potentiometer light {27};` works, because `read()` selects its own input (a better
+> name would be `AnalogInput`). What changes is the rule in `Application`: the light sensor gives
+> about 430–1300 and darker = higher, so it needs a new application class (or another mapping),
+> and one loop that updates both pairs, because `run()` never returns.
 
 **Attached file(s):**
 
-> _Filename:_
->
+> _Filename:_ `code/dimmer_multi/dimmer_multi.cpp`, `code/dimmer_multi/pwm_led.h`, `code/dimmer_multi/pwm_led.cpp`, `code/dimmer_multi/potentiometer.h`, `code/dimmer_multi/potentiometer.cpp`, `code/dimmer_multi/application.h`, `code/dimmer_multi/application.cpp`
 
 *Read more (optional): Beginning C++17, Chapter 10 ("Namespaces"). Chapter 11
 ("Defining Functions and Constructors Outside the Class", "Static Members of a Class").

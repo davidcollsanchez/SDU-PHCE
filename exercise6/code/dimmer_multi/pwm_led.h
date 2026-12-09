@@ -5,11 +5,9 @@
 
 namespace hw
 {
-    // An LED on a PWM pin. Its brightness goes from 0 (off) to MAX_LEVEL (fully on).
     class PwmLed
     {
     public:
-        // static: one copy, shared by all PwmLed objects
         static constexpr std::uint16_t MAX_LEVEL {255};
 
         explicit PwmLed(std::uint32_t pin);
@@ -24,4 +22,4 @@ namespace hw
     };
 }
 
-#endif  // PWM_LED_H
+#endif
