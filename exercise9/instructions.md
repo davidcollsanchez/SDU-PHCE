@@ -158,8 +158,8 @@ does the time of a frame go?**
 > I2C, about 100 ms, far longer than drawing one frame.
 > In the Debug build `draw_all()` even uses the vtable too: `draw()` is still `virtual` and called
 > through a `const Label&`, so the compiler makes the same indirect call (`ldr`, `ldr`, `blx` in the
-> disassembly). In a Release build (`-O2`/`-O3`) it inlines `draw_all()` into `main()`, sees the real objects and calls
-> `Label::draw()`, `ProgressBar::draw()` and `Rectangle::draw()` directly.
+> disassembly). In a Release build (`-O2`/`-O3`) it inlines `draw_all()` into `main()`, sees the
+> real objects and calls `Label::draw()`, `ProgressBar::draw()` and `Rectangle::draw()` directly.
 
 **What was the error in step 8? Why can `draw_all()` draw a `Dot`, but `widgets` can't
 hold one?**
@@ -281,8 +281,8 @@ pointers hold `title`, `bar` and `frame`, like `widgets` in Exercise 1? Why?**
 > _Answer:_
 > Hardly. Both columns draw the same pixels, and the pixels are almost all the time. In the Debug build
 > CRTP saves the 3 indirect calls per frame that `draw_all()` still made in Exercise 2; in a Release
-> build the compiler already called the functions directly in Exercise 2, so the times are the same. The clear
-> win of CRTP is memory: 4 bytes less per widget object and no vtables.
+> build the compiler already called the functions directly in Exercise 2, so the times are about the
+> same. The clear win of CRTP is memory: 4 bytes less per widget object and no vtables.
 > Pick `virtual` when the set of objects is only known at run time: one array of `Widget*` with any
 > mix, a menu with pages, one `draw()` loop. The code is simpler and makes one function, not one per type.
 > Pick CRTP when every type is known when the program is built and RAM or speed counts: no vptr, no
