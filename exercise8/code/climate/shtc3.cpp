@@ -8,19 +8,17 @@
 
 namespace
 {
-    // commands, from the SHTC3 datasheet
     constexpr std::uint16_t WAKE_UP {0x3517};
     constexpr std::uint16_t SLEEP {0xB098};
-    constexpr std::uint16_t MEASURE {0x7866};  // temperature first, no clock stretching
+    constexpr std::uint16_t MEASURE {0x7866};
 
     constexpr std::uint32_t WAKE_UP_US {240};
-    constexpr std::uint32_t MEASURE_MS {13};  // a measurement takes up to 12.1 ms
+    constexpr std::uint32_t MEASURE_MS {13};
 
     constexpr std::size_t COMMAND_BYTES {2};
     constexpr std::uint32_t BITS_PER_BYTE {8};
     constexpr std::uint16_t LOW_BYTE_MASK {0xFF};
 
-    // the result: temperature (2 bytes, checksum), then humidity (2 bytes, checksum)
     constexpr std::size_t RESULT_BYTES {6};
     constexpr std::size_t TEMPERATURE_HIGH {0};
     constexpr std::size_t TEMPERATURE_LOW {1};
@@ -30,18 +28,15 @@ namespace
     constexpr std::size_t HUMIDITY_CRC {5};
     constexpr std::size_t VALUE_BYTES {2};
 
-    // datasheet: T = -45 + 175 * raw / 65536, RH = 100 * raw / 65536
     constexpr float FULL_SCALE {65536.0f};
     constexpr float TEMPERATURE_OFFSET {-45.0f};
     constexpr float TEMPERATURE_SPAN {175.0f};
     constexpr float HUMIDITY_SPAN {100.0f};
 
-    // checksum: CRC-8, polynomial 0x31, starting at 0xFF
     constexpr std::uint8_t CRC_START {0xFF};
     constexpr std::uint8_t CRC_POLYNOMIAL {0x31};
     constexpr std::uint8_t CRC_TOP_BIT {0x80};
 
-    // The checksum the SHTC3 sends after each 2-byte value.
     std::uint8_t crc8(const std::uint8_t* data, std::size_t length)
     {
         std::uint8_t crc {CRC_START};
@@ -61,7 +56,6 @@ namespace
         return crc;
     }
 
-    // Joins two bytes into one 16-bit value, high byte first.
     std::uint16_t to_word(std::uint8_t high, std::uint8_t low)
     {
         return static_cast<std::uint16_t>((high << BITS_PER_BYTE) | low);
@@ -70,14 +64,12 @@ namespace
 
 hw::Shtc3::Shtc3(I2cBus& bus) : bus_ {bus}
 {
-    // the SHTC3 starts asleep and does not answer a scan until it is woken
     send_command(WAKE_UP);
     sleep_us(WAKE_UP_US);
 }
 
 bool hw::Shtc3::send_command(std::uint16_t command)
 {
-    // two bytes, high byte first
     const std::array<std::uint8_t, COMMAND_BYTES> bytes {
         static_cast<std::uint8_t>(command >> BITS_PER_BYTE),
         static_cast<std::uint8_t>(command & LOW_BYTE_MASK)};
@@ -86,7 +78,6 @@ bool hw::Shtc3::send_command(std::uint16_t command)
 
 bool hw::Shtc3::measure()
 {
-    // the SHTC3 sleeps between measurements
     if (!send_command(WAKE_UP))
     {
         return false;
@@ -100,7 +91,10 @@ bool hw::Shtc3::measure()
     sleep_ms(MEASURE_MS);
 
     std::array<std::uint8_t, RESULT_BYTES> result {};
-    // TODO 1: read RESULT_BYTES from ADDRESS into result. Return false if that fails.
+    if (!bus_.read(ADDRESS, result.data(), result.size()))
+    {
+        return false;
+    }
 
     send_command(SLEEP);
 
@@ -114,6 +108,7 @@ bool hw::Shtc3::measure()
         to_word(result[TEMPERATURE_HIGH], result[TEMPERATURE_LOW])};
     const std::uint16_t raw_humidity {to_word(result[HUMIDITY_HIGH], result[HUMIDITY_LOW])};
 
-    // TODO 2: turn raw_temperature and raw_humidity into temperature_ and humidity_.
+    temperature_ = TEMPERATURE_OFFSET + TEMPERATURE_SPAN * raw_temperature / FULL_SCALE;
+    humidity_ = HUMIDITY_SPAN * raw_humidity / FULL_SCALE;
     return true;
 }

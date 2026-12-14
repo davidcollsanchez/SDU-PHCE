@@ -10,24 +10,22 @@
 
 namespace
 {
-    // the first byte of each write: what the rest is
     constexpr std::uint8_t COMMAND_FOLLOWS {0x00};
     constexpr std::uint8_t PIXELS_FOLLOW {0x40};
 
-    // commands and their values, from the SSD1306 datasheet
     constexpr std::uint8_t DISPLAY_OFF {0xAE};
     constexpr std::uint8_t DISPLAY_ON {0xAF};
     constexpr std::uint8_t SET_CLOCK {0xD5};
     constexpr std::uint8_t CLOCK_DEFAULT {0x80};
     constexpr std::uint8_t SET_MULTIPLEX {0xA8};
-    constexpr std::uint8_t ROWS_64 {0x3F};  // 64 rows, counted from 0
+    constexpr std::uint8_t ROWS_64 {0x3F};
     constexpr std::uint8_t SET_OFFSET {0xD3};
     constexpr std::uint8_t NO_OFFSET {0x00};
     constexpr std::uint8_t START_LINE_0 {0x40};
     constexpr std::uint8_t CHARGE_PUMP {0x8D};
     constexpr std::uint8_t CHARGE_PUMP_ON {0x14};
     constexpr std::uint8_t MEMORY_MODE {0x20};
-    constexpr std::uint8_t HORIZONTAL {0x00};  // left to right, then the next page
+    constexpr std::uint8_t HORIZONTAL {0x00};
     constexpr std::uint8_t MIRROR_COLUMNS {0xA1};
     constexpr std::uint8_t MIRROR_ROWS {0xC8};
     constexpr std::uint8_t COM_PINS {0xDA};
@@ -62,7 +60,7 @@ namespace
         DISPLAY_ON,
     };
 
-    constexpr std::uint32_t CHAR_STEP {font::CHAR_WIDTH + 1};  // one empty column between
+    constexpr std::uint32_t CHAR_STEP {font::CHAR_WIDTH + 1};
     constexpr std::size_t COMMAND_BYTES {2};
 }
 
@@ -83,7 +81,6 @@ bool hw::Ssd1306::send_command(std::uint8_t command)
 
 void hw::Ssd1306::clear()
 {
-    // keep byte 0, PIXELS_FOLLOW
     std::fill(buffer_.begin() + 1, buffer_.end(), 0);
 }
 
@@ -116,7 +113,6 @@ void hw::Ssd1306::draw_text(std::uint32_t column, std::uint32_t page, const std:
 
 bool hw::Ssd1306::show()
 {
-    // the whole screen: columns 0 .. WIDTH - 1, pages 0 .. PAGES - 1
     const bool range_set {send_command(COLUMN_RANGE) && send_command(0) &&
                           send_command(WIDTH - 1) && send_command(PAGE_RANGE) &&
                           send_command(0) && send_command(PAGES - 1)};
@@ -125,6 +121,5 @@ bool hw::Ssd1306::show()
         return false;
     }
 
-    // TODO 1: write all of buffer_ to ADDRESS. Return true if it all went through.
-    return false;
+    return bus_.write(ADDRESS, buffer_.data(), buffer_.size());
 }

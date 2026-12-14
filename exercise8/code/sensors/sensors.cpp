@@ -14,10 +14,9 @@ constexpr std::uint32_t BUTTON_PIN {10};
 constexpr std::size_t SENSOR_COUNT {4};
 constexpr std::uint32_t UPDATE_MS {1000};
 
-// Prints one line for any kind of Sensor.
 void print_sensor(const hw::Sensor& sensor)
 {
-    // TODO 2: print the name, the value from read() and the unit, on one line.
+    std::cout << sensor.name() << ": " << sensor.read() << ' ' << sensor.unit() << std::endl;
 }
 
 int main()
@@ -31,12 +30,14 @@ int main()
     const hw::ChipTemperature chip;
     const hw::Button button {BUTTON_PIN};
 
-    // pointers to the base class: one array holds every kind of Sensor
     const std::array<const hw::Sensor*, SENSOR_COUNT> sensors {&pot, &light, &chip, &button};
 
     while (true)
     {
-        // TODO 3: call print_sensor() for each sensor in sensors.
+        for (const hw::Sensor* sensor : sensors)
+        {
+            print_sensor(*sensor);
+        }
 
         std::cout << std::endl;
         sleep_ms(UPDATE_MS);

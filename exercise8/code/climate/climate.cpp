@@ -8,14 +8,12 @@
 
 constexpr std::uint32_t SDA_PIN {4};
 constexpr std::uint32_t SCL_PIN {5};
-constexpr std::uint32_t I2C_BAUDRATE {100'000};  // 100 kHz
+constexpr std::uint32_t I2C_BAUDRATE {100'000};
 constexpr std::uint32_t UPDATE_MS {2000};
 
-// addresses below 0x08 and above 0x77 are reserved
 constexpr unsigned FIRST_ADDRESS {0x08};
 constexpr unsigned LAST_ADDRESS {0x77};
 
-// Prints the address of every device that answers.
 void scan(hw::I2cBus& bus)
 {
     std::cout << "I2C devices:";
@@ -35,7 +33,6 @@ int main()
 
     std::cout << "climate started" << std::endl;
 
-    // main owns the bus. It hands it to each device that needs it.
     hw::I2cBus bus {i2c0, SDA_PIN, SCL_PIN, I2C_BAUDRATE};
     if (!bus.is_free())
     {
@@ -43,14 +40,20 @@ int main()
                   << "then put it back." << std::endl;
     }
 
-    // the bus goes in through the constructor
     hw::Shtc3 sensor {bus};
     scan(bus);
 
     while (true)
     {
-        // TODO 3: call measure(). If it worked, print temperature() and humidity().
-        //         If not, print "measure failed".
+        if (sensor.measure())
+        {
+            std::cout << "Temperature: " << sensor.temperature() << " C, humidity: "
+                      << sensor.humidity() << " %" << std::endl;
+        }
+        else
+        {
+            std::cout << "measure failed" << std::endl;
+        }
 
         sleep_ms(UPDATE_MS);
     }

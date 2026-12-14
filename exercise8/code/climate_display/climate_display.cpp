@@ -12,16 +12,15 @@
 
 constexpr std::uint32_t SDA_PIN {4};
 constexpr std::uint32_t SCL_PIN {5};
-constexpr std::uint32_t I2C_BAUDRATE {100'000};  // 100 kHz
+constexpr std::uint32_t I2C_BAUDRATE {100'000};
 constexpr std::uint32_t UPDATE_MS {2000};
 
 constexpr int DECIMALS {1};
-constexpr std::uint32_t LEFT {0};  // column
+constexpr std::uint32_t LEFT {0};
 constexpr std::uint32_t TITLE_PAGE {0};
 constexpr std::uint32_t TEMPERATURE_PAGE {2};
 constexpr std::uint32_t HUMIDITY_PAGE {3};
 
-// Turns 23.456 into "23.5".
 std::string one_decimal(float value)
 {
     std::ostringstream text;
@@ -35,7 +34,6 @@ int main()
 
     std::cout << "climate_display started" << std::endl;
 
-    // one bus, two devices on it
     hw::I2cBus bus {i2c0, SDA_PIN, SCL_PIN, I2C_BAUDRATE};
     if (!bus.is_free())
     {
@@ -43,7 +41,6 @@ int main()
                   << "then put it back." << std::endl;
     }
     hw::Shtc3 sensor {bus};
-    // the same bus goes into the display
     hw::Ssd1306 display {bus};
 
     while (true)
@@ -52,8 +49,10 @@ int main()
         display.draw_text(LEFT, TITLE_PAGE, "Climate");
         if (sensor.measure())
         {
-            // TODO 2: draw the temperature on TEMPERATURE_PAGE and the humidity on
-            //         HUMIDITY_PAGE. one_decimal() turns a float into text.
+            display.draw_text(LEFT, TEMPERATURE_PAGE,
+                              "Temp: " + one_decimal(sensor.temperature()) + " C");
+            display.draw_text(LEFT, HUMIDITY_PAGE,
+                              "Humidity: " + one_decimal(sensor.humidity()) + " %");
         }
         else
         {

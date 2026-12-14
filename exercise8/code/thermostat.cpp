@@ -8,7 +8,6 @@ constexpr float TARGET_CELSIUS {21.0f};
 constexpr float COLD_CELSIUS {18.0f};
 constexpr float START_CELSIUS {20.0f};
 
-// A pretend temperature sensor. set() gives it a value.
 class FakeSensor
 {
 public:
@@ -22,7 +21,6 @@ private:
     float celsius_ {START_CELSIUS};
 };
 
-// A pretend heater. It only remembers if it is on.
 class Heater
 {
 public:
@@ -36,7 +34,6 @@ private:
     bool on_ {false};
 };
 
-// IT variant: inheritance. This thermostat is a FakeSensor, and has a Heater.
 class InheritingThermostat : public FakeSensor
 {
 public:
@@ -50,10 +47,22 @@ private:
     Heater heater_;
 };
 
-// TODO 1: CT variant, a class ComposingThermostat. It is no FakeSensor. It has a Heater
-//         (a member, like in the IT variant) and uses a FakeSensor it is given in the
-//         constructor (a reference). Give it the same update() and heating() as the IT
-//         variant.
+class ComposingThermostat
+{
+public:
+    ComposingThermostat(float target, const FakeSensor& sensor)
+        : target_ {target}, sensor_ {sensor}
+    {
+    }
+
+    void update() { heater_.set(sensor_.read() < target_); }
+    bool heating() const { return heater_.is_on(); }
+
+private:
+    float target_;
+    const FakeSensor& sensor_;
+    Heater heater_;
+};
 
 int main()
 {
@@ -73,12 +82,14 @@ int main()
         std::cout << "-- CT: composition and aggregation --" << std::endl;
         FakeSensor sensor;
         {
-            // TODO 2: make a ComposingThermostat ct with TARGET_CELSIUS and sensor. Set sensor
-            //         to COLD_CELSIUS, update ct and print if ct is heating, like for it.
+            ComposingThermostat ct {TARGET_CELSIUS, sensor};
+            sensor.set(COLD_CELSIUS);
+            ct.update();
+            std::cout << "  ct heating: " << (ct.heating() ? "yes" : "no") << std::endl;
         }
         std::cout << "-- ct is gone --" << std::endl;
 
-        // TODO 3: print sensor.read(). The sensor is still there.
+        std::cout << "  sensor: " << sensor.read() << " C" << std::endl;
 
         std::cout << std::endl;
         sleep_ms(REPEAT_MS);

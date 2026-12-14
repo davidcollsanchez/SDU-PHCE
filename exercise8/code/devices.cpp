@@ -6,7 +6,6 @@
 
 constexpr std::uint32_t REPEAT_MS {5000};
 
-// The base class. Every derived class inherits name(), describe() and self_test().
 class Device
 {
 public:
@@ -15,17 +14,14 @@ public:
 
     const std::string& name() const { return name_; }
 
-    // not virtual
     void describe() const { std::cout << name_ << " describe(): a device" << std::endl; }
 
-    // virtual
     virtual void self_test() const { std::cout << name_ << " self_test(): no test" << std::endl; }
 
 private:
     std::string name_;
 };
 
-// A Buzzer is a Device. It has its own describe() and self_test().
 class Buzzer : public Device
 {
 public:
@@ -36,10 +32,16 @@ public:
     void self_test() const override { std::cout << name() << " self_test(): beep" << std::endl; }
 };
 
-// TODO 1: a class Button that is a Device, named "Button". Give it its own describe()
-//         ("reads a press") and self_test() ("press me"), like Buzzer.
+class Button : public Device
+{
+public:
+    Button() : Device {"Button"} {}
 
-// Sees every device as a Device.
+    void describe() const { std::cout << name() << " describe(): reads a press" << std::endl; }
+
+    void self_test() const override { std::cout << name() << " self_test(): press me" << std::endl; }
+};
+
 void check(const Device& device)
 {
     device.describe();
@@ -60,12 +62,14 @@ int main()
         device.self_test();
         buzzer.describe();
         buzzer.self_test();
-        // TODO 2: create a Button called button. Call describe() and self_test() on it.
+        const Button button;
+        button.describe();
+        button.self_test();
 
         std::cout << "-- called through const Device& --" << std::endl;
         check(device);
         check(buzzer);
-        // TODO 3: check button the same way.
+        check(button);
 
         std::cout << std::endl;
         sleep_ms(REPEAT_MS);
