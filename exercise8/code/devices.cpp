@@ -71,6 +71,7 @@ int main()
         check(buzzer);
         check(button);
 
+        std::cout << "sizeof: Buzzer " << sizeof(Buzzer) << " bytes" << std::endl;
         std::cout << std::endl;
         sleep_ms(REPEAT_MS);
     }
