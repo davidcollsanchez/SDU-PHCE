@@ -17,6 +17,12 @@ namespace gui
         // Any kind of Widget
         void draw(const Widget& widget) { widget.draw(display_); }
 
+        template <typename... Widgets>
+        void draw_all(const Widgets&... widgets)
+        {
+            (widgets.draw(display_), ...);
+        }
+
         bool show() { return display_.show(); }  // true if the screen got it all
 
     private:

@@ -23,5 +23,5 @@ gui::Rectangle::Rectangle(std::uint32_t x, std::uint32_t y, std::uint32_t width,
 
 void gui::Rectangle::draw(hw::Ssd1306& display) const
 {
-    // TODO 1: draw this rectangle on display.
+    display.draw_rect(x(), y(), width(), height(), filled_);
 }

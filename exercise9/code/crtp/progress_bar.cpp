@@ -8,9 +8,8 @@
 
 namespace
 {
-    constexpr std::uint32_t GAP {2};  // pixels between the border and the fill
+    constexpr std::uint32_t GAP {2};
 
-    // Turns 42 into "42 %".
     std::string percent_text(std::uint32_t percent)
     {
         return std::to_string(percent) + " %";
@@ -30,7 +29,6 @@ void gui::ProgressBar::set_percent(std::uint32_t percent)
 {
     percent_ = std::min(percent, MAX_PERCENT);
 
-    // The widest the fill can be: the border's width without a gap on each side
     const std::uint32_t full_width {border_.width() - 2 * GAP};
 
     fill_.set_size(full_width * percent_ / MAX_PERCENT, fill_.height());
@@ -39,5 +37,7 @@ void gui::ProgressBar::set_percent(std::uint32_t percent)
 
 void gui::ProgressBar::draw_widget(hw::Ssd1306& display) const
 {
-    // TODO 2: draw the three parts, like in Exercise 1.
+    label_.draw(display);
+    border_.draw(display);
+    fill_.draw(display);
 }

@@ -17,30 +17,26 @@
 
 constexpr std::uint32_t SDA_PIN {4};
 constexpr std::uint32_t SCL_PIN {5};
-constexpr std::uint32_t I2C_BAUDRATE {100'000};  // 100 kHz
+constexpr std::uint32_t I2C_BAUDRATE {100'000};
 constexpr std::uint32_t POT_PIN {26};
-constexpr std::uint32_t POT_ADC_INPUT {0};  // GP26 is ADC input 0
-constexpr std::uint32_t FULL_RAW {4000};    // The knob at its end. 12 bits go to 4095
+constexpr std::uint32_t POT_ADC_INPUT {0};
+constexpr std::uint32_t FULL_RAW {4000};
 constexpr auto POT_SAMPLES {64};
 constexpr std::uint32_t POT_SAMPLE_GAP_US {100};
-constexpr std::uint32_t POT_DEAD_BAND {10};  // Smaller changes than this are noise
+constexpr std::uint32_t POT_DEAD_BAND {10};
 constexpr std::uint32_t UPDATE_MS {100};
 
-// Where the widgets go, in pixels
 constexpr std::uint32_t LEFT {8};
 constexpr std::uint32_t TITLE_Y {0};
 constexpr std::uint32_t BAR_Y {24};
 constexpr std::uint32_t BAR_WIDTH {112};
 constexpr std::uint32_t BAR_HEIGHT {16};
-constexpr std::size_t WIDGET_COUNT {1};
+constexpr std::size_t WIDGET_COUNT {2};
 
-// How far the pot is turned, 0 to 100 %.
 std::uint32_t read_pot_percent()
 {
     adc_select_input(POT_ADC_INPUT);
 
-    // One reading jumps up and down by about 100. The noise comes in waves, so the
-    // readings are spread over a few milliseconds. Their average is steady.
     std::uint32_t sum {0};
     for (auto sample {0}; sample < POT_SAMPLES; ++sample)
     {
@@ -49,16 +45,13 @@ std::uint32_t read_pot_percent()
     }
     const std::uint32_t average {sum / POT_SAMPLES};
 
-    // The value in use only follows a change larger than the dead band. So the percent
-    // does not flip when the knob sits between two numbers.
-    static std::uint32_t raw {0};  // Static: it keeps its value between calls
+    static std::uint32_t raw {0};
     const std::uint32_t change {average > raw ? average - raw : raw - average};
     if (change > POT_DEAD_BAND)
     {
         raw = average;
     }
 
-    // Everything from FULL_RAW up is 100 %
     return std::min(raw * gui::ProgressBar::MAX_PERCENT / FULL_RAW,
                     gui::ProgressBar::MAX_PERCENT);
 }
@@ -84,9 +77,7 @@ int main()
     const gui::Label title {LEFT, TITLE_Y, "Potentiometer"};
     gui::ProgressBar bar {LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT};
 
-    // Pointers to the base class: one array holds every kind of Widget
-    // TODO 3: add bar to widgets. Make WIDGET_COUNT 2.
-    const std::array<const gui::Widget*, WIDGET_COUNT> widgets {&title};
+    const std::array<const gui::Widget*, WIDGET_COUNT> widgets {&title, &bar};
 
     while (true)
     {

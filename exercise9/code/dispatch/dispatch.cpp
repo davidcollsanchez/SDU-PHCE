@@ -16,24 +16,22 @@
 
 constexpr std::uint32_t SDA_PIN {4};
 constexpr std::uint32_t SCL_PIN {5};
-constexpr std::uint32_t I2C_BAUDRATE {100'000};  // 100 kHz
+constexpr std::uint32_t I2C_BAUDRATE {100'000};
 constexpr std::uint32_t SETTLE_MS {1000};
-constexpr std::uint32_t COUNT_FROM {100};  // seconds
-constexpr std::uint32_t COUNT_MS {900};     // with the time to send the picture: 1 s
+constexpr std::uint32_t COUNT_FROM {100};
+constexpr std::uint32_t COUNT_MS {900};
 constexpr std::uint32_t BOOM_MS {1000};
 
-// The buzzer: a tone that falls from high to low
 constexpr std::uint32_t BUZZER_PIN {20};
-constexpr std::uint32_t BOOM_START_US {300};  // half a wave, at the start
-constexpr std::uint32_t BOOM_END_US {4000};   // half a wave, at the end
+constexpr std::uint32_t BOOM_START_US {300};
+constexpr std::uint32_t BOOM_END_US {4000};
 constexpr std::uint32_t BOOM_STEP_US {25};
 constexpr auto WAVES_PER_STEP {2};
-constexpr auto REPEATS {1000};  // how many times each way draws the widgets
+constexpr auto REPEATS {1000};
 
 const std::string COUNTDOWN_TEXT {"Bomb in "};
 const std::string BOOM_TEXT {"BOOM!"};
 
-// Where the widgets go, in pixels
 constexpr std::uint32_t LEFT {8};
 constexpr std::uint32_t TITLE_Y {8};
 constexpr std::uint32_t BAR_Y {24};
@@ -44,7 +42,6 @@ constexpr std::uint32_t DOT_X {120};
 constexpr std::uint32_t DOT_Y {12};
 constexpr std::size_t WIDGET_COUNT {3};
 
-// Not a Widget: Dot has no base class. But it has a draw() like the widgets.
 class Dot
 {
 public:
@@ -57,7 +54,6 @@ private:
     std::uint32_t y_;
 };
 
-// A falling tone on the buzzer.
 void boom()
 {
     for (std::uint32_t half_wave_us {BOOM_START_US}; half_wave_us <= BOOM_END_US;
@@ -91,24 +87,19 @@ int main()
     hw::Ssd1306 display {bus};
     gui::Screen screen {display};
 
-    // The time is taken on the picture that every countdown ends with: BOOM! and an
-    // empty bar. So each round measures the same picture.
     gui::Label title {LEFT, TITLE_Y, BOOM_TEXT};
     gui::ProgressBar bar {LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT};
     const gui::Rectangle frame {0, 0, hw::Ssd1306::WIDTH, SCREEN_HEIGHT};
     const Dot dot {DOT_X, DOT_Y};
 
-    // Pointers to the base class: one array holds every kind of Widget
     const std::array<const gui::Widget*, WIDGET_COUNT> widgets {&title, &bar, &frame};
 
-    // The first moments after a reset are not steady: wait before timing
     sleep_ms(SETTLE_MS);
 
     while (true)
     {
         screen.clear();
 
-        // Dynamic: draw() is found through each object, while the program runs
         const std::uint32_t dynamic_start_us {time_us_32()};
         for (auto i {0}; i < REPEATS; ++i)
         {
@@ -119,11 +110,10 @@ int main()
         }
         const std::uint32_t dynamic_us {time_us_32() - dynamic_start_us};
 
-        // Static: the compiler knows the type of each widget, before the program runs
         const std::uint32_t static_start_us {time_us_32()};
         for (auto i {0}; i < REPEATS; ++i)
         {
-            // TODO 1: draw title, bar and frame with screen.draw_all().
+            screen.draw_all(title, bar, frame);
         }
         const std::uint32_t static_us {time_us_32() - static_start_us};
 
@@ -134,7 +124,6 @@ int main()
                   << " bytes" << std::endl;
         std::cout << std::endl;
 
-        // Then the show: a countdown. The bar is the fuse.
         for (std::uint32_t count {COUNT_FROM}; count > 0; --count)
         {
             title.set_text(COUNTDOWN_TEXT + std::to_string(count) + "s");
@@ -144,7 +133,7 @@ int main()
             {
                 screen.draw(*widget);
             }
-            // TODO 2: draw dot with screen.draw_all().
+            screen.draw_all(dot);
             screen.show();
             sleep_ms(COUNT_MS);
         }
